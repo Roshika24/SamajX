@@ -1,3 +1,4 @@
+
 'use strict';
 
 const { Router } = require('express');
@@ -7,10 +8,47 @@ const { requireRole } = require('../../middleware/roles');
 const { success } = require('../../lib/response');
 const { ValidationError } = require('../../lib/errors');
 const aiLogic = require('./ai.logic');
+const aiService = require('./ai.service');
+const domainDb = require('../domains/domain.db');
 const { runAIWorker, enqueueProblemAIJobs, triggerAIWorker } = require('./ai.worker');
 
 const router = Router();
 router.use(requireAuth);
+
+/* -- Citizen Smart Complaint Assistant -- */
+
+router.post('/complaint-assistant', async (req, res, next) => {
+  try {
+    const schema = z.object({
+      complaint: z.string().trim().min(20).max(3000),
+    });
+
+    const parsed = schema.safeParse(req.body);
+
+    if (!parsed.success) {
+      throw new ValidationError(
+        'Complaint must be between 20 and 3000 characters',
+        parsed.error.issues
+      );
+    }
+
+    const allowedDomains = await domainDb.findAll();
+
+    if (!allowedDomains.length) {
+      throw new ValidationError('No complaint categories are available');
+    }
+
+    const draft = await aiService.generateComplaintDraft({
+      complaint: parsed.data.complaint,
+      allowedDomains,
+    });
+
+    return success(res, draft);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 
 function parseProblemId(val) {
   const id = Number(val);

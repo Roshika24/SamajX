@@ -123,6 +123,114 @@ async function callClaude({
 function generateDevFallbackResponse({ systemPrompt, userPrompt }) {
   const text = (userPrompt + ' ' + systemPrompt).toLowerCase();
 
+  // 0. Smart Complaint Assistant development fallback
+    // 0. Smart Complaint Assistant development fallback
+  if (
+    systemPrompt.includes('citizen complaint') ||
+    systemPrompt.includes('complaint draft') ||
+    userPrompt.includes('<citizen_complaint>')
+  ) {
+    const complaintMatch = userPrompt.match(
+      /<citizen_complaint>([\s\S]*?)<\/citizen_complaint>/i
+    );
+
+    const originalComplaint = complaintMatch
+      ? complaintMatch[1].trim()
+      : userPrompt;
+
+    const availableSlugs = [
+      ...systemPrompt.matchAll(/- "([^"]+)":/g),
+    ].map((match) => match[1]);
+
+    const lowerComplaint = originalComplaint.toLowerCase();
+
+    const mappings = [
+      {
+        keywords: [
+          'naali', 'nali', 'drain', 'sewage', 'sewer',
+          'ganda pani', 'dirty water', 'paani jama',
+          'waterlogging', 'water logged', 'pipe leakage',
+          'pani jama', 'nal',
+        ],
+        slug: 'water_sanitation',
+        title: 'Drainage Problem and Water Accumulation',
+        description:
+          'Water is accumulating in a nearby drainage area and the issue has persisted for several days. This may create sanitation problems and inconvenience for residents. The drainage issue requires inspection and appropriate remedial action.',
+      },
+      {
+        keywords: [
+          'gaddha', 'gadde', 'pothole', 'sadak', 'road',
+          'street damage', 'broken road',
+        ],
+        slug: 'roads_transport',
+        title: 'Damaged Road and Potholes',
+        description:
+          'The road in the affected area has potholes or damage that may create difficulties and safety risks for commuters. The road requires inspection and repair.',
+      },
+      {
+        keywords: [
+          'kachra', 'garbage', 'trash', 'waste',
+          'safai', 'rubbish',
+        ],
+        slug: 'waste',
+        title: 'Garbage Accumulation and Waste Management Issue',
+        description:
+          'Garbage has accumulated in the affected area, creating inconvenience for local residents and potential sanitation concerns. The area requires cleaning and proper waste disposal.',
+      },
+      {
+        keywords: [
+          'bijli', 'electricity', 'power cut',
+          'street light', 'light band', 'wire',
+        ],
+        slug: 'energy',
+        title: 'Electricity or Street Lighting Problem',
+        description:
+          'An electricity or street lighting issue has been reported in the affected area. The problem requires inspection and appropriate maintenance.',
+      },
+      {
+        keywords: [
+          'pollution', 'smoke', 'chemical',
+          'factory', 'environment',
+        ],
+        slug: 'environmental',
+        title: 'Environmental Pollution Complaint',
+        description:
+          'An environmental concern has been reported in the affected area. The source and impact of the issue require investigation and appropriate action.',
+      },
+    ];
+
+    const matched = mappings.find((mapping) =>
+      mapping.keywords.some((keyword) =>
+        lowerComplaint.includes(keyword)
+      ) && availableSlugs.includes(mapping.slug)
+    );
+
+    const category = matched
+      ? matched.slug
+      : availableSlugs[0] || 'civil';
+
+    const title = matched
+      ? matched.title
+      : 'Civic Issue Report';
+
+    const description = matched
+      ? matched.description
+      : 'A civic issue has been reported in the affected area and requires inspection and appropriate action.';
+
+    return JSON.stringify({
+      title,
+      description,
+      category,
+      location: {
+        state: '',
+        district: '',
+        city: '',
+        locality: '',
+        address: '',
+      },
+    });
+  }
+
   // 1. Difficulty prediction prompt
   if (systemPrompt.includes('"difficulty": "small" | "medium" | "hard"') || userPrompt.includes('Predict the implementation difficulty')) {
     if (text.includes('bridge') || text.includes('structural') || text.includes('telemetry') || text.includes('sensor network') || text.includes('treatment plant') || text.includes('chemical') || text.includes('factory')) {
