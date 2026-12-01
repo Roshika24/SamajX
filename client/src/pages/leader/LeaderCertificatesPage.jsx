@@ -5,6 +5,11 @@ import Button from '../../components/Button';
 import Badge from '../../components/Badge';
 import EmptyState from '../../components/EmptyState';
 
+const API_URL = import.meta.env.VITE_API_URL;
+const API_BASE = API_URL
+  ? `${API_URL.replace(/\/+$/, '')}/api`
+  : '/api';
+
 export default function LeaderCertificatesPage() {
   const [items, setItems] = useState([]);
   const [error, setError] = useState('');
@@ -139,7 +144,7 @@ export default function LeaderCertificatesPage() {
                 {/* Actions */}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--color-border)' }}>
                   <a
-                    href={`/api/projects/certificates/${c.verification_code}/pdf`}
+                    href={`${API_BASE}/projects/certificates/${c.verification_code}/pdf`}
                     style={{ textDecoration: 'none', flex: 1 }}
                   >
                     <Button variant="primary" size="small" style={{ width: '100%' }}>
