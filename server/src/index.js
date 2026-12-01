@@ -48,6 +48,7 @@ function createApp() {
   app.use('/api/problems', require('./modules/problems/problem.routes'));
   app.use('/api/applications', require('./modules/applications/application.routes'));
   app.use('/api/admin/phase4', require('./modules/admin/phase4.routes'));
+  app.use('/api/admin/analytics', require('./modules/admin/analytics.routes'));
   // Phase 5: project execution, completion sign-off and certificates.
   app.use('/api/projects', require('./modules/projects/project.routes'));
   // Phase 6: AI-assisted domain classification and difficulty prediction.

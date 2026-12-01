@@ -5,21 +5,138 @@ import Button from '../../components/Button';
 import Badge from '../../components/Badge';
 import EmptyState from '../../components/EmptyState';
 
+
+function DonutChart({ title, total, segments }) {
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const safeTotal = Number(total) || 0;
+  let offset = 0;
+
+  return (
+    <Card>
+      <h3 style={{
+        margin: '0 0 16px',
+        fontSize: 'var(--text-lg)',
+        color: 'var(--color-ink)',
+      }}>
+        {title}
+      </h3>
+
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 20,
+        flexWrap: 'wrap',
+      }}>
+        <div style={{ position: 'relative', width: 150, height: 150, flexShrink: 0 }}>
+          <svg viewBox="0 0 100 100" width="150" height="150">
+            <circle
+              cx="50"
+              cy="50"
+              r={radius}
+              fill="none"
+              stroke="var(--color-surface-sunken)"
+              strokeWidth="12"
+            />
+
+            {safeTotal > 0 && segments.map((segment, index) => {
+              const value = Number(segment.value) || 0;
+              const length = (value / safeTotal) * circumference;
+              const currentOffset = offset;
+              offset += length;
+
+              if (value <= 0) return null;
+
+              return (
+                <circle
+                  key={segment.label}
+                  cx="50"
+                  cy="50"
+                  r={radius}
+                  fill="none"
+                  stroke={segment.color}
+                  strokeWidth="12"
+                  strokeDasharray={`${length} ${circumference}`}
+                  strokeDashoffset={-currentOffset}
+                  transform="rotate(-90 50 50)"
+                />
+              );
+            })}
+          </svg>
+
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeContent: 'center',
+            textAlign: 'center',
+          }}>
+            <strong style={{ fontSize: 25, color: 'var(--color-ink)' }}>
+              {safeTotal}
+            </strong>
+            <span style={{ fontSize: 11, color: 'var(--color-ink-muted)' }}>
+              Total
+            </span>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gap: 10, flex: 1 }}>
+          {segments.map((segment) => (
+            <div key={segment.label} style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              fontSize: 'var(--text-sm)',
+            }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  background: segment.color,
+                  display: 'inline-block',
+                }} />
+                {segment.label}
+              </span>
+              <strong>{segment.value}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {safeTotal === 0 && (
+        <p style={{ color: 'var(--color-ink-muted)', fontSize: 'var(--text-xs)' }}>
+          No data available yet.
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export default function PlatformAdminDashboard() {
   const [universities, setUniversities] = useState([]);
   const [flags, setFlags] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
+const [analyticsError, setAnalyticsError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(null);
 
   const refresh = useCallback(async () => {
-    const [result, flagResult] = await Promise.all([
-      api.get('/universities?verified=false&limit=100'),
-      api.get('/problems/moderation/flags?limit=50').catch(() => ({ data: [] })),
-    ]);
-    setUniversities(result.data || []);
-    setFlags(flagResult.data || []);
-  }, []);
+  const [result, flagResult, analyticsResult] = await Promise.all([
+    api.get('/universities?verified=false&limit=100'),
+    api.get('/problems/moderation/flags?limit=50')
+      .catch(() => ({ data: [] })),
+    api.get('/admin/analytics/overview')
+      .catch((e) => ({ data: null, error: e.message })),
+  ]);
+
+  setUniversities(result.data || []);
+  setFlags(flagResult.data || []);
+  setAnalytics(analyticsResult.data || null);
+  setAnalyticsError(analyticsResult.error || '');
+}, []);
 
   useEffect(() => {
     refresh().catch((e) => setError(e.message));
@@ -109,6 +226,153 @@ export default function PlatformAdminDashboard() {
           <span>{notice}</span>
         </div>
       )}
+
+
+      {/* Platform Analytics Overview */}
+      <section style={{ display: 'grid', gap: 16 }}>
+        <div>
+          <h2 style={{
+            fontSize: 'var(--text-xl)',
+            fontWeight: 700,
+            color: 'var(--color-ink)',
+            margin: 0,
+          }}>
+            Platform Analytics
+          </h2>
+          <p style={{
+            fontSize: 'var(--text-sm)',
+            color: 'var(--color-ink-muted)',
+            margin: '4px 0 0',
+          }}>
+            Real-time overview of platform activity and growth.
+          </p>
+        </div>
+
+        {analyticsError && (
+          <p role="alert" style={{ color: 'var(--color-danger)' }}>
+            Analytics unavailable: {analyticsError}
+          </p>
+        )}
+
+        {!analytics ? (
+          <Card>
+            <p style={{ color: 'var(--color-ink-muted)' }}>
+              Loading platform analytics...
+            </p>
+          </Card>
+        ) : (
+          <>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: 14,
+            }}>
+              {[
+                {
+                  label: 'Total Users',
+                  value: analytics.users.total,
+                  detail: 'Registered platform accounts',
+                },
+                {
+                  label: 'Total Reports',
+                  value: analytics.reports.total,
+                  detail: 'Community-submitted reports',
+                },
+                {
+                  label: 'Total Problems',
+                  value: analytics.problems.total,
+                  detail: 'Identified civic problems',
+                },
+                {
+                  label: 'Total Projects',
+                  value: analytics.projects.total,
+                  detail: `${analytics.projects.completed} completed`,
+                },
+              ].map((item) => (
+                <Card key={item.label}>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <span style={{
+                      color: 'var(--color-ink-muted)',
+                      fontSize: 'var(--text-sm)',
+                      fontWeight: 600,
+                    }}>
+                      {item.label}
+                    </span>
+                    <strong style={{
+                      fontSize: 'var(--text-3xl)',
+                      color: 'var(--color-primary)',
+                      fontWeight: 800,
+                    }}>
+                      {item.value}
+                    </strong>
+                    <span style={{
+                      color: 'var(--color-ink-light)',
+                      fontSize: 'var(--text-xs)',
+                    }}>
+                      {item.detail}
+                    </span>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            
+<div style={{
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+  gap: 16,
+}}>
+  <DonutChart
+    title="User Distribution"
+    total={analytics.users.total}
+    segments={[
+      { label: 'Citizens', value: analytics.users.citizens, color: '#2563eb' },
+      { label: 'University Admins', value: analytics.users.university_admins, color: '#10b981' },
+      { label: 'Student Leaders', value: analytics.users.leaders, color: '#f59e0b' },
+      { label: 'Companies', value: analytics.users.companies, color: '#8b5cf6' },
+      { label: 'Platform Admins', value: analytics.users.platform_admins, color: '#ef4444' },
+    ]}
+  />
+
+  <DonutChart
+    title="Report Status"
+    total={analytics.reports.total}
+    segments={[
+      { label: 'Active', value: analytics.reports.active, color: '#2563eb' },
+      { label: 'Merged', value: analytics.reports.merged, color: '#10b981' },
+      { label: 'Split', value: analytics.reports.split, color: '#f59e0b' },
+      { label: 'Deleted', value: analytics.reports.deleted, color: '#ef4444' },
+    ]}
+  />
+
+  <DonutChart
+    title="Problem Lifecycle"
+    total={analytics.problems.total}
+    segments={[
+      { label: 'Reported', value: analytics.problems.reported, color: '#2563eb' },
+      { label: 'Pending Approval', value: analytics.problems.pending_approval, color: '#f59e0b' },
+      { label: 'In Progress', value: analytics.problems.in_progress, color: '#8b5cf6' },
+      { label: 'Completed', value: analytics.problems.completed, color: '#10b981' },
+      { label: 'Rejected Spam', value: analytics.problems.rejected_spam, color: '#ef4444' },
+    ]}
+  />
+
+  <DonutChart
+    title="Project Status"
+    total={analytics.projects.total}
+    segments={[
+      { label: 'Pending Approval', value: analytics.projects.pending_approval, color: '#f59e0b' },
+      { label: 'Active', value: analytics.projects.active, color: '#2563eb' },
+      { label: 'Submitted for Review', value: analytics.projects.submitted_for_review, color: '#8b5cf6' },
+      { label: 'Completed', value: analytics.projects.completed, color: '#10b981' },
+      { label: 'Reopened', value: analytics.projects.reopened, color: '#ef4444' },
+    ]}
+  />
+</div>
+
+          </>
+        )}
+      </section>
 
       {/* University Verification Queue */}
       <section style={{ display: 'grid', gap: 14 }}>
