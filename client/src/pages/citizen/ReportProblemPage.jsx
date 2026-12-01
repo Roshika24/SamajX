@@ -30,6 +30,9 @@ export default function ReportProblemPage() {
   const [result, setResult] = useState(null);
   const [locationLoading, setLocationLoading] = useState(false);
 
+const [aiComplaint, setAiComplaint] = useState('');
+const [aiLoading, setAiLoading] = useState(false);
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -39,6 +42,41 @@ export default function ReportProblemPage() {
   }, []);
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+
+async function generateAIDraft() {
+  if (aiComplaint.trim().length < 20) {
+    setError('Please describe your civic issue in at least 20 characters.');
+    return;
+  }
+
+  setAiLoading(true);
+  setError('');
+  setResult(null);
+
+  try {
+    const response = await api.post('/ai/complaint-assistant', {
+      complaint: aiComplaint.trim()
+    });
+
+    const draft = response.data;
+
+    setForm((current) => ({
+      ...current,
+      title: draft.title || current.title,
+      description: draft.description || current.description,
+      category: draft.category || current.category,
+      state: draft.location?.state || current.state,
+      district: draft.location?.district || current.district,
+      city: draft.location?.city || current.city,
+      locality: draft.location?.locality || current.locality,
+      address: draft.location?.address || current.address
+    }));
+  } catch (e) {
+    setError(e.message || 'Unable to generate AI complaint draft.');
+  } finally {
+    setAiLoading(false);
+  }
+}
 
   async function detectLocation() {
     if (!navigator.geolocation) {
@@ -145,6 +183,72 @@ export default function ReportProblemPage() {
           Provide details, detect or enter your location, and submit photo evidence. Your report will be automatically triaged and routed to nearby university engineering teams.
         </p>
       </header>
+
+      {/* AI Complaint Assistant */}
+      <Card style={{ padding: 'var(--space-6)', border: '1px solid var(--color-primary)', background: 'var(--color-gray-50)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 'var(--space-4)' }}>
+          <div style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            background: 'var(--color-primary)',
+            color: 'white',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 22
+          }}>
+            ✨
+          </div>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 'var(--text-lg)', fontWeight: 800 }}>
+              SamajX AI Complaint Assistant
+            </h3>
+            <p style={{ margin: '4px 0 0', fontSize: 'var(--text-xs)', color: 'var(--color-ink-muted)' }}>
+              Describe your problem in Hindi, Hinglish or English
+            </p>
+          </div>
+        </div>
+
+        <textarea
+          value={aiComplaint}
+          onChange={(e) => setAiComplaint(e.target.value)}
+          rows={4}
+          maxLength={3000}
+          placeholder="Example: Mere area mein sadak par bahut saare gaddhe hain aur baarish mein paani bhar jata hai..."
+          style={{
+            ...inputStyle,
+            resize: 'vertical',
+            marginBottom: 'var(--space-3)'
+          }}
+        />
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-gray-500)' }}>
+            {aiComplaint.length}/3000 characters
+          </span>
+
+          <Button
+            type="button"
+            variant="primary"
+            disabled={aiLoading || aiComplaint.trim().length < 20}
+            loading={aiLoading}
+            onClick={generateAIDraft}
+          >
+            {aiLoading ? 'Generating Draft…' : '✨ Generate Complaint Draft'}
+          </Button>
+        </div>
+
+        <p style={{
+          fontSize: 'var(--text-xs)',
+          color: 'var(--color-ink-muted)',
+          margin: 'var(--space-3) 0 0',
+          lineHeight: 'var(--line-relaxed)'
+        }}>
+          AI will help generate your complaint title, description, category and location details.
+          Review and edit everything before submitting your report.
+        </p>
+      </Card>
 
       {error && (
         <div style={{ background: 'var(--color-danger-bg)', border: '1px solid var(--color-danger-border)', padding: '14px 18px', borderRadius: 'var(--radius-lg)', color: 'var(--color-danger-text)', fontSize: 'var(--text-sm)', display: 'flex', alignItems: 'center', gap: 10 }}>

@@ -4,9 +4,7 @@ const { z } = require('zod');
 const { ValidationError } = require('../../lib/errors');
 
 /**
- * Safely parse JSON from raw LLM output, stripping any markdown code block wrappers.
- * @param {string} raw
- * @returns {any}
+ * Safely parse JSON from raw LLM output, stripping markdown wrappers.
  */
 function extractAndParseJSON(raw) {
   if (typeof raw !== 'string') {
@@ -14,7 +12,7 @@ function extractAndParseJSON(raw) {
   }
 
   let cleaned = raw.trim();
-  // Strip markdown code fences if present (e.g. ```json ... ``` or ``` ...)
+
   if (cleaned.startsWith('```')) {
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   }
@@ -27,25 +25,22 @@ function extractAndParseJSON(raw) {
 }
 
 /**
- * Schema for domain classification LLM output.
+ * Schema for domain classification output.
  */
 const domainOutputSchema = z.object({
   domain_slug: z.string().trim().min(2).max(50),
   explanation: z.string().trim().min(5).max(1000),
 });
 
-/**
- * Validate domain classification output.
- * @param {string} raw - Raw LLM string output
- * @param {Array<{ id: number, slug: string }>} allowedDomains - List of allowed domains
- * @returns {{ domainId: number, domainSlug: string, explanation: string }}
- */
 function validateDomainOutput(raw, allowedDomains) {
   const json = extractAndParseJSON(raw);
   const parsed = domainOutputSchema.safeParse(json);
 
   if (!parsed.success) {
-    throw new ValidationError('AI domain classification output failed schema validation', parsed.error.issues);
+    throw new ValidationError(
+      'AI domain classification output failed schema validation',
+      parsed.error.issues
+    );
   }
 
   const matched = allowedDomains.find(
@@ -64,24 +59,22 @@ function validateDomainOutput(raw, allowedDomains) {
 }
 
 /**
- * Schema for difficulty prediction LLM output.
+ * Schema for difficulty prediction output.
  */
 const difficultyOutputSchema = z.object({
   difficulty: z.enum(['small', 'medium', 'hard']),
   explanation: z.string().trim().min(5).max(1000),
 });
 
-/**
- * Validate difficulty prediction output.
- * @param {string} raw - Raw LLM string output
- * @returns {{ difficulty: 'small' | 'medium' | 'hard', explanation: string }}
- */
 function validateDifficultyOutput(raw) {
   const json = extractAndParseJSON(raw);
   const parsed = difficultyOutputSchema.safeParse(json);
 
   if (!parsed.success) {
-    throw new ValidationError('AI difficulty prediction output failed schema validation', parsed.error.issues);
+    throw new ValidationError(
+      'AI difficulty prediction output failed schema validation',
+      parsed.error.issues
+    );
   }
 
   return {
@@ -90,8 +83,52 @@ function validateDifficultyOutput(raw) {
   };
 }
 
+/**
+ * Schema for Smart Complaint Assistant output.
+ */
+const complaintDraftSchema = z.object({
+  title: z.string().trim().min(8).max(500),
+  description: z.string().trim().min(20).max(5000),
+  category: z.string().trim().min(1).max(50),
+  location: z.object({
+    state: z.string().trim().max(200),
+    district: z.string().trim().max(200),
+    city: z.string().trim().max(200),
+    locality: z.string().trim().max(200),
+    address: z.string().trim().max(1000),
+  }),
+});
+
+function validateComplaintDraft(raw, allowedDomains) {
+  const json = extractAndParseJSON(raw);
+  const parsed = complaintDraftSchema.safeParse(json);
+
+  if (!parsed.success) {
+    throw new ValidationError(
+      'AI complaint draft failed validation',
+      parsed.error.issues
+    );
+  }
+
+  const matchedDomain = allowedDomains.find(
+    (d) => d.slug.toLowerCase() === parsed.data.category.toLowerCase()
+  );
+
+  if (!matchedDomain) {
+    throw new ValidationError('AI returned an unknown complaint category');
+  }
+
+  return {
+    title: parsed.data.title,
+    description: parsed.data.description,
+    category: matchedDomain.slug,
+    location: parsed.data.location,
+  };
+}
+
 module.exports = {
   extractAndParseJSON,
   validateDomainOutput,
   validateDifficultyOutput,
+  validateComplaintDraft,
 };

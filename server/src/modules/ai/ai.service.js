@@ -1,50 +1,100 @@
 'use strict';
 
-const { sanitizeProblem } = require('./ai.sanitizer');
-const { buildDomainClassificationPrompt, buildDifficultyPredictionPrompt } = require('./ai.prompts');
-const { validateDomainOutput, validateDifficultyOutput } = require('./ai.validation');
+const { sanitizeProblem, sanitizeText } = require('./ai.sanitizer');
+const {
+  buildDomainClassificationPrompt,
+  buildDifficultyPredictionPrompt,
+  buildComplaintAssistantPrompt,
+} = require('./ai.prompts');
+
+const {
+  validateDomainOutput,
+  validateDifficultyOutput,
+  validateComplaintDraft,
+} = require('./ai.validation');
+
 const { callClaude } = require('./ai.provider');
+const { ValidationError } = require('../../lib/errors');
 
 /**
- * Classify a problem's domain using the LLM.
- *
- * @param {object} params
- * @param {string} params.title - Problem title
- * @param {string} params.description - Problem description
- * @param {Array<{ id: number, slug: string, name: string, description: string }>} params.allowedDomains
- * @param {Function} [params.providerFn] - Optional mock/custom provider function for testing
- * @returns {Promise<{ domainId: number, domainSlug: string, explanation: string }>}
+ * Classify a civic problem into a domain.
  */
-async function classifyProblemDomain({ title, description, allowedDomains, providerFn = callClaude }) {
-  const sanitized = sanitizeProblem({ title, description });
-  const { systemPrompt, userPrompt } = buildDomainClassificationPrompt(sanitized, allowedDomains);
+async function classifyProblemDomain({
+  problem,
+  title,
+  description,
+  allowedDomains,
+  providerFn = callClaude,
+}) {
+  const sanitizedProblem = sanitizeProblem(
+    problem || { title, description }
+  );
 
-  const rawOutput = await providerFn({ systemPrompt, userPrompt });
-  const validated = validateDomainOutput(rawOutput, allowedDomains);
+  const prompt = buildDomainClassificationPrompt(
+    sanitizedProblem,
+    allowedDomains
+  );
 
-  return validated;
+  const raw = await providerFn(prompt);
+
+  return validateDomainOutput(raw, allowedDomains);
 }
 
 /**
- * Predict a problem's implementation difficulty using the LLM.
- *
- * @param {object} params
- * @param {string} params.title - Problem title
- * @param {string} params.description - Problem description
- * @param {Function} [params.providerFn] - Optional mock/custom provider function for testing
- * @returns {Promise<{ difficulty: 'small' | 'medium' | 'hard', explanation: string }>}
+ * Predict the difficulty of resolving a civic problem.
  */
-async function predictProblemDifficulty({ title, description, providerFn = callClaude }) {
-  const sanitized = sanitizeProblem({ title, description });
-  const { systemPrompt, userPrompt } = buildDifficultyPredictionPrompt(sanitized);
+async function predictProblemDifficulty({
+  problem,
+  title,
+  description,
+  providerFn = callClaude,
+}) {
+  const sanitizedProblem = sanitizeProblem(
+    problem || { title, description }
+  );
 
-  const rawOutput = await providerFn({ systemPrompt, userPrompt });
-  const validated = validateDifficultyOutput(rawOutput);
+  const prompt = buildDifficultyPredictionPrompt(sanitizedProblem);
 
-  return validated;
+  const raw = await providerFn(prompt);
+
+  return validateDifficultyOutput(raw);
+}
+
+/**
+ * Generate a citizen-friendly complaint draft from Hinglish,
+ * Hindi, Roman Hindi or English input.
+ */
+async function generateComplaintDraft({
+  complaint,
+  allowedDomains,
+  providerFn = callClaude,
+}) {
+  const sanitizedComplaint = sanitizeText(complaint, 3000);
+
+  if (!sanitizedComplaint || sanitizedComplaint.length < 20) {
+    throw new ValidationError(
+      'Complaint must contain at least 20 characters'
+    );
+  }
+
+  if (!Array.isArray(allowedDomains) || allowedDomains.length === 0) {
+    throw new ValidationError(
+      'Complaint categories are unavailable'
+    );
+  }
+
+  const prompt = buildComplaintAssistantPrompt(
+    sanitizedComplaint,
+    allowedDomains
+  );
+
+  const raw = await providerFn(prompt);
+
+  return validateComplaintDraft(raw, allowedDomains);
 }
 
 module.exports = {
   classifyProblemDomain,
   predictProblemDifficulty,
+  generateComplaintDraft,
 };
