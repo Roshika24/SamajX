@@ -4,6 +4,10 @@ import Card from '../../components/Card';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 
+const API_URL = import.meta.env.VITE_API_URL;
+const API_BASE = API_URL
+  ? `${API_URL.replace(/\/+$/, '')}/api`
+  : '/api';
 export default function CertificateVerifyPage() {
   const { code } = useParams();
   const [data, setData] = useState(null);
@@ -12,7 +16,7 @@ export default function CertificateVerifyPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/projects/certificates/verify/${code}`)
+    fetch(`${API_BASE}/projects/certificates/verify/${code}`)
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw new Error(j?.error?.message || 'Certificate not found or invalid');
@@ -126,7 +130,7 @@ export default function CertificateVerifyPage() {
             {/* Actions */}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
               <a
-                href={`/api/projects/certificates/${code}/pdf`}
+                href={`${API_BASE}/projects/certificates/${code}/pdf`}
                 className="btn-download"
                 style={{
                   display: 'inline-flex',
@@ -162,4 +166,6 @@ export default function CertificateVerifyPage() {
     </main>
   );
 }
+
+
 
