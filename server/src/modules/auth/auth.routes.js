@@ -133,7 +133,8 @@ router.post('/login', authLimiter, async (req, res, next) => {
 });
 
 router.post('/logout', (_req, res) => {
-  res.clearCookie(config.jwt.cookieName);
+  const { maxAge, ...cookieOptions } = config.jwt.cookieOptions;
+  res.clearCookie(config.jwt.cookieName, cookieOptions);
   return success(res, null);
 });
 
@@ -149,9 +150,6 @@ router.get('/me', requireAuth, async (req, res, next) => {
 /* ── Helpers ── */
 
 function setCookie(res, token) {
-  const opts = { ...config.jwt.cookieOptions };
-  if (!config.server.isDev) opts.secure = true;
-  res.cookie(config.jwt.cookieName, token, opts);
+  res.cookie(config.jwt.cookieName, token, config.jwt.cookieOptions);
 }
-
 module.exports = router;

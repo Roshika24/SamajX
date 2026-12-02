@@ -28,11 +28,11 @@ const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
     cookieName: 'token',
     cookieOptions: {
-      httpOnly: true,
-      sameSite: 'lax',
-      // secure: true in production (set dynamically in auth middleware)
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
-    },
+  httpOnly: true,
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+},
   },
 
   /* ── CORS ── */
@@ -133,10 +133,10 @@ const config = {
 
   /* ── AI Layer (Phase 6) ── */
   ai: {
-    enabled: process.env.AI_ENABLED === 'true' || (process.env.AI_ENABLED !== 'false' && ((Boolean(process.env.ANTHROPIC_API_KEY) && !process.env.ANTHROPIC_API_KEY.includes('your')) || (process.env.NODE_ENV || 'development') === 'development')),
-    provider: process.env.AI_PROVIDER || 'anthropic',
+    enabled: process.env.AI_ENABLED === 'true' || (process.env.AI_ENABLED !== 'false' && ((Boolean(process.env.ANTHROPIC_API_KEY) && !process.env.ANTHROPIC_API_KEY.includes('your')) || (process.env.NODE_ENV || 'production') === 'production')),
+    provider: process.env.AI_PROVIDER || 'gemini',
     apiKey: (process.env.ANTHROPIC_API_KEY || '').trim(),
-    model: process.env.AI_MODEL || 'claude-3-haiku-20240307',
+    model: process.env.AI_MODEL || 'gemini-2.5-flash',
     timeoutMs: Number(process.env.AI_TIMEOUT_MS || 20000),
     maxRetries: 3,
   },
